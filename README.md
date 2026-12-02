@@ -1,159 +1,101 @@
-# PII Redaction Tool
+<div align="center">
 
-A professional, high-fidelity hybrid PII (Personally Identifiable Information) Redaction and Pseudonymization Tool designed to automatically detect, redact, and replace sensitive data within Microsoft Word (`.docx`) corporate documents. 
+# 🛡️ PII Redaction Tool — Format-Preserving DOCX Sanitizer
 
-This tool is optimized for Indian corporate filings (such as Red Herring Prospectuses) and handles complex formatting, multi-run text splits, linked headers/footers, and massive nested tables without disrupting formatting, styling, or generic financial and business terminology.
+### *Automated PII Detection, Synthetic Replacement & XML Verification Pipeline*
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![python-docx](https://img.shields.io/badge/python--docx-1.2.0-2B579A?style=for-the-badge)](https://python-docx.readthedocs.io/)
+[![Tests](https://img.shields.io/badge/Tests-16%20Passing-22c55e?style=for-the-badge)](tests/)
+[![CI](https://img.shields.io/github/actions/workflow/status/punithkarri/pii-redaction-tool/ci.yml?style=for-the-badge&label=CI)](https://github.com/punithkarri/pii-redaction-tool/actions)
+
+> A modular Python document-sanitization pipeline that detects sensitive entities inside complex `.docx` files—across paragraphs, nested tables, headers, footers, hyperlinks, and XML metadata—and replaces them deterministically with realistic synthetic values via Faker while preserving document layout.
+
+</div>
 
 ---
 
-## 1. Project Structure
+## 📌 Overview
+
+Sensitive financial, legal, and compliance documents (such as Red Herring Prospectuses and corporate disclosures) routinely mix structured formatting with embedded PII across headers, tables, `mailto:` hyperlinks, and XML properties. Naive text find-and-replace corrupts layout or leaks metadata inside the underlying OOXML zip archive.
+
+**PII Redaction Tool** processes `.docx` packages end-to-end:
+1. Extracts and inspects visible paragraphs, tables, headers, and footers (`src/document_processor.py`).
+2. Detects structured and unstructured PII categories (`src/pii_detector.py`).
+3. Replaces detected values consistently using deterministic/synthetic mappings (`src/redactor.py`).
+4. Runs post-redaction verification against both rendered text **and** the full raw OOXML XML/`rels` archive (`src/main.py`) to surface any residual PII or unredacted `mailto:` targets.
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    Input[".docx Input"] --> Processor["DocumentProcessor (src/document_processor.py)"]
+    Processor --> Detector["PIIDetector (src/pii_detector.py)"]
+    Detector --> Redactor["Synthetic Redactor (Faker)"]
+    Redactor --> OutDoc[".docx Redacted Output"]
+    OutDoc --> Verify["XML + Text Leak Verifier (src/main.py)"]
+    Verify --> Summary["verification_summary.txt"]
+```
+
+---
+
+## 📁 Project Structure
 
 ```text
 pii-redaction-tool/
-├── input/
-│   └── Red Herring Prospectus.docx       # Input document
-├── output/
-│   ├── Redacted_Red_Herring_Prospectus.docx # Redacted output document
-│   └── verification_summary.txt          # Automated leak detection report
+├── .github/workflows/ci.yml      # Automated unittest workflow
 ├── src/
-│   ├── __init__.py
-│   ├── pii_detector.py                   # 9-category regex & rules engine
-│   ├── redactor.py                       # Faker-based deterministic pseudonymizer
-│   ├── document_processor.py             # Docx XML runs, tables, & headers processor
-│   └── main.py                           # Orchestrator & verification script
+│   ├── main.py                   # CLI entry point & OOXML post-redaction audit
+│   ├── document_processor.py     # Paragraphs, tables, headers & footers processor
+│   ├── pii_detector.py           # Pattern & entity detection engine
+│   └── redactor.py               # Mapping & synthetic replacement engine
 ├── evaluation/
-│   ├── ground_truth.json                 # Curated evaluation dataset (pos/neg segments)
-│   ├── evaluate.py                       # Performance metrics calculation script
-│   └── evaluation_report.md              # Computed metrics & category report
+│   └── evaluate.py               # Benchmark evaluator (uses local ground_truth.json when present)
 ├── tests/
-│   ├── __init__.py
-│   ├── test_detectors.py                 # Tests for all 9 detectors (pos/neg cases)
-│   ├── test_redaction.py                 # Tests for mapping consistency
-│   └── test_evaluation.py                # Tests for metric calculations
-├── requirements.txt                      # Project dependencies
-└── run_redaction.py                      # Main entrypoint script
+│   ├── test_detectors.py         # Detector unit tests
+│   ├── test_redaction.py         # Document redaction unit tests
+│   └── test_evaluation.py        # Evaluation script unit tests
+├── run_redaction.py              # Root runner script
+├── requirements.txt              # python-docx==1.2.0, faker==40.36.0
+└── README.md
 ```
 
 ---
 
-## 2. Requirements & Installation
+## ⚙️ Installation & Running Locally
 
-This tool requires **Python 3.8+** and utilizes `python-docx` for document manipulation and `faker` for generating realistic synthetic data.
-
-1. Navigate to the project root directory:
-   ```bash
-   cd pii-redaction-tool
-   ```
-
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
----
-
-## 3. Usage
-
-### A. Run Redaction Pipeline
-Processes the input document, redacts all PII, saves the redacted file, and automatically executes a post-redaction verification scan for residual leaks:
 ```bash
-python run_redaction.py
+git clone https://github.com/punithkarri/pii-redaction-tool.git
+cd pii-redaction-tool
+python -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
 ```
-* **Input Path**: `pii-redaction-tool/input/Red Herring Prospectus.docx`
-* **Output Path**: `pii-redaction-tool/output/Redacted_Red_Herring_Prospectus.docx`
-* **Verification Log**: `pii-redaction-tool/output/verification_summary.txt`
 
-### B. Run Independent Evaluation
-Evaluates the detector and redactor against the manually curated ground-truth dataset (containing actual RHP PII and hard negatives) to calculate precision, recall, and accuracy:
+Run the CLI pipeline on a `.docx` file:
 ```bash
-python evaluation/evaluate.py
-```
-* **Output Report**: `pii-redaction-tool/evaluation/evaluation_report.md`
-
-### C. Run Unit Tests
-Executes the comprehensive unit test suite covering detectors, mappings, and evaluations:
-```bash
-python -m unittest discover -s tests -p "test_*.py"
+python -m src.main --input path/to/input.docx --output output/redacted.docx
 ```
 
 ---
 
-## 4. Technical Architecture
+## 🧪 Testing & Evaluation
 
-### A. 9-Category Detection Engine (`src/pii_detector.py`)
-Features individual rule-based and regex detectors for:
-* **Full Names**: Preceded by titles (`Mr.`, `Shri`, `Smt.`, `Dr.`) or context words (`Contact Person:`, `Compliance Officer:`, etc.). Integrates a whitelist of known promoters/officers and a blacklist of business terms.
-* **Email Addresses**: robust email-address regular expression.
-* **Phone Numbers**: Captures Indian landlines and mobiles with country codes (+91), spaces, and area codes. Excludes monetary figures by requiring contextual labels (`Tel`, `Mobile`, `Phone`).
-* **Company Names**: Capitalized word chains ending in suffixes like `Limited`, `Private Limited`, `LLP`, `Corporation`, etc. Excludes blacklisted terms.
-* **Mailing Addresses**: Captured via Registered/Corporate Office labels, street/village keywords, and Indian PIN codes (6-digit patterns).
-* **DOB**: Evaluates date patterns *only* when accompanied by birth context (`DOB`, `born`, `birth`, `date of birth`).
-* **Credit Cards**: Matches digit groupings and validates authenticity using the **Luhn Algorithm**.
-* **IP Addresses**: Validates numeric ranges (0–255) for IPv4 octets.
-* **Social Security Numbers (SSN)**: Standard US format pattern.
+Run the unit test suite (`16` tests across `tests/test_detectors.py`, `tests/test_redaction.py`, and `tests/test_evaluation.py`):
 
-### B. Deterministic Pseudonymizer (`src/redactor.py`)
-Ensures that the same original PII entity always maps to the same realistic synthetic alternative. It generates:
-* Real Indian and Western names (using `faker` seed engines).
-* Consistent email mappings (e.g. `sarthak@ksh.com` -> `sarthak@example.com`).
-* Deduplicated synthetic values to prevent collision (two different original names mapping to the same fake name).
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
 
-### C. Docx Runs & Tables Processor (`src/document_processor.py`)
-Modifies Word XML directly to preserve fonts, colors, styles, and spacing:
-* **Single-Replacement Loop**: Replaces PII spans character-by-character and runs detection iteratively after each replacement. This avoids the run-offset shifting bug that breaks standard right-to-left index redaction in complex documents.
-* **Merged Cells Deduplication**: Avoids processing duplicate cell elements caused by merged cells in Word tables using XML element ID hashing (`cell._tc`).
-* **Table Header Column Mapping Heuristics**: Dynamically scans row 0 headers (e.g., column labeled "Name" or "Address") to map and redact column cells, using cell-value type validation to filter out blank entries, NA placeholders, and mismatch types.
-* **Deduplicated Headers/Footers**: Tracks processed sections to avoid double-processing linked headers or footers, preventing double-redaction bugs.
+*(Note: Optional benchmark ground-truth evaluation runs via `python evaluation/evaluate.py` when `evaluation/ground_truth.json` is provided locally; sensitive source documents and ground truth labels are excluded from version control.)*
 
 ---
 
-## 5. Performance Metrics Summary
+## 👤 Author
 
-Based on the evaluation against the manually verified ground-truth dataset (`evaluation/ground_truth.json`):
-
-The tool achieved 100% precision, recall, and accuracy on the curated ground-truth evaluation set.
-
-> [!IMPORTANT]
-> **Evaluation Scope & Limitation**  
-> The reported metrics represent performance on the manually curated 56-case ground-truth evaluation set. They should not be interpreted as a universal guarantee of 100% performance on unseen documents or arbitrary PII patterns. The tool is not claimed to be universally 100% accurate.
-
-### Evaluation Metrics & Methodology
-
-The metrics are computed using the following standard definitions:
-* **True Positive (TP)**: Expected PII that was successfully detected and correctly typed.
-* **False Positive (FP)**: Non-PII (negative example) that was incorrectly flagged by the detector.
-* **False Negative (FN)**: Expected PII that was missed by the detector.
-* **True Negative (TN)**: Expected non-PII that was correctly left alone by the detector.
-
-**Formulas:**
-* **Precision** = $\frac{\text{TP}}{\text{TP} + \text{FP}}$
-* **Recall** = $\frac{\text{TP}}{\text{TP} + \text{FN}}$
-* **Accuracy** = $\frac{\text{TP} + \text{TN}}{\text{TP} + \text{TN} + \text{FP} + \text{FN}}$
-
-### Evaluation Results (56 Labeled Cases)
-* **Positive Cases**: 29
-* **Negative/Hard-Negative Cases**: 27
-* **Total Labeled Cases**: 56
-
-**Results Summary:**
-* **True Positives (TP)**: 29
-* **False Positives (FP)**: 0
-* **False Negatives (FN)**: 0
-* **True Negatives (TN)**: 27
-* **Precision**: 100%
-* **Recall**: 100%
-* **Accuracy**: 100%
-
-### Category Breakdown
-* **FULL_NAME**: Precision: 100.00% | Recall: 100.00% | Accuracy: 100.00%
-* **EMAIL**: Precision: 100.00% | Recall: 100.00% | Accuracy: 100.00%
-* **PHONE**: Precision: 100.00% | Recall: 100.00% | Accuracy: 100.00%
-* **COMPANY**: Precision: 100.00% | Recall: 100.00% | Accuracy: 100.00%
-* **ADDRESS**: Precision: 100.00% | Recall: 100.00% | Accuracy: 100.00%
-* **SSN / Credit Card / IP / DOB**: Precision: 100.00% | Recall: N/A (0 positive cases in document) | Accuracy: 100.00%
-
-### Post-Redaction Leak Verification Results
-The automated post-redaction leak verification scan (which parses all text from the output document and checks if any original mapped PII is still present) reports:
-No original PII values identified in the source document remained in the generated output.
-
-* **Secondary detector candidate matches**: **37** (All 37 are verified **False Positives** triggered by our high-fidelity synthetic replacements being matched by the detector again; none of them represent original PII leakage)
+**Karri Punith**
+- GitHub: [@punithkarri](https://github.com/punithkarri)
+- Portfolio: [karri-punith.vercel.app](https://karri-punith.vercel.app/)
+- LinkedIn: [linkedin.com/in/karripunith](https://www.linkedin.com/in/karripunith/)
