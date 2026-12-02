@@ -1,42 +1,46 @@
 <div align="center">
 
-# 🛡️ PII Redaction Tool — Format-Preserving DOCX Sanitizer
+# 🛡️ PII Redaction Tool — Format-Preserving Document & Text Sanitizer
 
-### *Automated PII Detection, Synthetic Replacement & XML Verification Pipeline*
+### *Automated PII Detection, Faker Synthetic Replacement, Streamlit Studio & OOXML Verification*
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Web%20Studio-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![python-docx](https://img.shields.io/badge/python--docx-1.2.0-2B579A?style=for-the-badge)](https://python-docx.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/Tests-16%20Passing-22c55e?style=for-the-badge)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-20%20Passing-22c55e?style=for-the-badge)](tests/)
 [![CI](https://img.shields.io/github/actions/workflow/status/punithkarri/pii-redaction-tool/ci.yml?style=for-the-badge&label=CI)](https://github.com/punithkarri/pii-redaction-tool/actions)
 
-> A modular Python document-sanitization pipeline that detects sensitive entities inside complex `.docx` files—across paragraphs, nested tables, headers, footers, hyperlinks, and XML metadata—and replaces them deterministically with realistic synthetic values via Faker while preserving document layout.
+> A privacy-first Python sanitization suite offering both a **CLI document pipeline** and an **interactive Streamlit Web Studio (`app.py`)** that detects sensitive entities (`FULL_NAME`, `EMAIL`, `PHONE`, `COMPANY`, `ADDRESS`, `SSN`, `CREDIT_CARD`, `DOB`, `IP_ADDRESS`), highlights detections with XSS-safe badges, and exports format-preserved `.docx` or `.txt` files.
 
 </div>
 
 ---
 
-## 📌 Overview
+## 📸 Interactive Studio Preview
 
-Sensitive financial, legal, and compliance documents (such as Red Herring Prospectuses and corporate disclosures) routinely mix structured formatting with embedded PII across headers, tables, `mailto:` hyperlinks, and XML properties. Naive text find-and-replace corrupts layout or leaks metadata inside the underlying OOXML zip archive.
+![PII Redaction Web Studio](docs/screenshots/pii-redaction-ui.png)
 
-**PII Redaction Tool** processes `.docx` packages end-to-end:
-1. Extracts and inspects visible paragraphs, tables, headers, and footers (`src/document_processor.py`).
-2. Detects structured and unstructured PII categories (`src/pii_detector.py`).
-3. Replaces detected values consistently using deterministic/synthetic mappings (`src/redactor.py`).
-4. Runs post-redaction verification against both rendered text **and** the full raw OOXML XML/`rels` archive (`src/main.py`) to surface any residual PII or unredacted `mailto:` targets.
+*Verified Streamlit UI showing synthetic sample testing, category toggles, inline entity highlighting, sanitized text output, and entity count breakdown.*
 
 ---
 
-## 🏗️ Architecture
+## 📌 Key Features & Privacy Guarantees
+
+- **Interactive Text Redactor & Diff (`app.py`)** — Inspect plain text with color-coded category badges, switch between consistent **Synthetic Faker Replacement** and **Tag Masking (`[REDACTED_TYPE]`)**, toggle individual PII categories, and download sanitized `.txt` outputs.
+- **Format-Preserving DOCX Sanitization (`src/document_processor.py`)** — Sanitizes paragraphs, nested tables, headers, footers, and hyperlinks inside `.docx` packages, with post-redaction raw OOXML leak checks (`src/main.py`).
+- **Ephemeral Privacy Architecture (`src/text_sanitizer.py`)** — Text inputs and uploaded `.docx` files are processed strictly in memory / auto-cleaned temporary directories (`tempfile.TemporaryDirectory()`). Submitted data is never logged or persisted.
+- **Built-In Synthetic Samples** — One-click Faker-generated corporate text and `.docx` sample downloads for safe testing without real PII.
+
+---
+
+## 🏗️ System Architecture
 
 ```mermaid
 flowchart LR
-    Input[".docx Input"] --> Processor["DocumentProcessor (src/document_processor.py)"]
-    Processor --> Detector["PIIDetector (src/pii_detector.py)"]
-    Detector --> Redactor["Synthetic Redactor (Faker)"]
-    Redactor --> OutDoc[".docx Redacted Output"]
-    OutDoc --> Verify["XML + Text Leak Verifier (src/main.py)"]
-    Verify --> Summary["verification_summary.txt"]
+    UI["Streamlit Web UI (app.py) / CLI (src/main.py)"] --> Sanitizer["text_sanitizer.py / DocumentProcessor"]
+    Sanitizer --> Detector["PIIDetector (9 Entity Categories)"]
+    Detector --> Redactor["PIIRedactor (Consistent Faker Mapping or Masks)"]
+    Redactor --> Output["Sanitized Text / DOCX + OOXML Leak Verification"]
 ```
 
 ---
@@ -45,21 +49,22 @@ flowchart LR
 
 ```text
 pii-redaction-tool/
-├── .github/workflows/ci.yml      # Automated unittest workflow
+├── .github/workflows/ci.yml              # Automated unittest & syntax CI pipeline
+├── app.py                                # Interactive Streamlit privacy studio
+├── Dockerfile                            # Container build (port 7860, non-root appuser)
 ├── src/
-│   ├── main.py                   # CLI entry point & OOXML post-redaction audit
-│   ├── document_processor.py     # Paragraphs, tables, headers & footers processor
-│   ├── pii_detector.py           # Pattern & entity detection engine
-│   └── redactor.py               # Mapping & synthetic replacement engine
-├── evaluation/
-│   └── evaluate.py               # Benchmark evaluator (uses local ground_truth.json when present)
+│   ├── main.py                           # CLI pipeline & post-redaction OOXML verifier
+│   ├── text_sanitizer.py                 # Ephemeral text & DOCX byte sanitization + HTML highlighting
+│   ├── document_processor.py             # DOCX paragraph/table/header/footer/hyperlink processor
+│   ├── pii_detector.py                   # 9-category pattern & entity detection engine
+│   └── redactor.py                       # Consistent Faker synthetic replacement engine
+├── docs/screenshots/pii-redaction-ui.png # Verified Streamlit UI screenshot
 ├── tests/
-│   ├── test_detectors.py         # Detector unit tests
-│   ├── test_redaction.py         # Document redaction unit tests
-│   └── test_evaluation.py        # Evaluation script unit tests
-├── run_redaction.py              # Root runner script
-├── requirements.txt              # python-docx==1.2.0, faker==40.36.0
-└── README.md
+│   ├── test_detectors.py                 # Detector unit tests (10 tests)
+│   ├── test_evaluation.py                # Metric calculation tests (3 tests)
+│   ├── test_redaction.py                 # Consistent redaction tests (3 tests)
+│   └── test_web_sanitizer.py             # Web sanitizer, XSS escaping & DOCX roundtrip tests (4 tests)
+└── requirements.txt
 ```
 
 ---
@@ -74,22 +79,31 @@ source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Run the CLI pipeline on a `.docx` file:
+### Run the Interactive Web Studio
+```bash
+streamlit run app.py
+```
+
+### Run the CLI Pipeline
 ```bash
 python -m src.main --input path/to/input.docx --output output/redacted.docx
 ```
 
+### Run with Docker
+```bash
+docker build -t pii-redaction-tool .
+docker run -p 7860:7860 pii-redaction-tool
+```
+
 ---
 
-## 🧪 Testing & Evaluation
+## 🧪 Testing & Verification
 
-Run the unit test suite (`16` tests across `tests/test_detectors.py`, `tests/test_redaction.py`, and `tests/test_evaluation.py`):
+Run all `20` unit and integration tests:
 
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
-
-*(Note: Optional benchmark ground-truth evaluation runs via `python evaluation/evaluate.py` when `evaluation/ground_truth.json` is provided locally; sensitive source documents and ground truth labels are excluded from version control.)*
 
 ---
 

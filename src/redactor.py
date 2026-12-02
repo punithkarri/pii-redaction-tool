@@ -123,10 +123,8 @@ class PIIRedactor:
             return f"{prefix}{building_no}, Industrial Estate, {street}, {city} – {pin[:3]} {pin[3:]}, {state}, India"
             
         elif pii_type == "SSN":
-            # Standard SSN format: 000-00-0000
-            num = self.fake.numeric_iter(9)
-            digits = [str(next(num)) for _ in range(9)]
-            return f"{''.join(digits[:3])}-{''.join(digits[3:5])}-{''.join(digits[5:])}"
+            # Standard synthetic SSN-shaped identifier using Faker numerify
+            return self.fake.numerify("###-##-####")
             
         elif pii_type == "CREDIT_CARD":
             # Must pass Luhn check. Standard visa/mastercard pattern.
